@@ -132,19 +132,17 @@ std::size_t remove_depth_speckles(DepthMap& map, int min_size, double max_relati
   return removed;
 }
 
-std::size_t remove_weak_depths(DepthMap& map, const ConsistencyOptions& options) {
+namespace {
+
+// 1 for valid depths whose 7 x 7 image window has a grey-level standard
+// deviation below `texture` (row-major, width x height).
+std::vector<std::uint8_t> weak_texture_mask(const DepthMap& map, double texture) {
   const int w = map.width();
   const int h = map.height();
-  const bool segments = options.weak_segment > 0.0;
-  if (options.weak_texture <= 0.0 || (!segments && !options.reject_weak) || map.color.empty() || w == 0) {
-    return 0;
-  }
-  // Weak pixels: no texture in the 7 x 7 window.
   constexpr int r = 3;
-  const double max_var = options.weak_texture * options.weak_texture;
-  const auto n = static_cast<std::size_t>(w) * static_cast<std::size_t>(h);
+  const double max_var = texture * texture;
   const auto index = [w](int x, int y) { return static_cast<std::size_t>(y) * static_cast<std::size_t>(w) + static_cast<std::size_t>(x); };
-  std::vector<std::uint8_t> weak(n, 0);
+  std::vector<std::uint8_t> weak(static_cast<std::size_t>(w) * static_cast<std::size_t>(h), 0);
   parallel_for(0, static_cast<std::size_t>(h), 16, [&](std::size_t begin, std::size_t end) {
     for (auto y = static_cast<int>(begin); y < static_cast<int>(end); ++y) {
       for (int x = 0; x < w; ++x) {
@@ -169,6 +167,21 @@ std::size_t remove_weak_depths(DepthMap& map, const ConsistencyOptions& options)
       }
     }
   });
+  return weak;
+}
+
+}  // namespace
+
+std::size_t remove_weak_depths(DepthMap& map, const ConsistencyOptions& options) {
+  const int w = map.width();
+  const int h = map.height();
+  const bool segments = options.weak_segment > 0.0;
+  if (options.weak_texture <= 0.0 || (!segments && !options.reject_weak) || map.color.empty() || w == 0) {
+    return 0;
+  }
+  const auto n = static_cast<std::size_t>(w) * static_cast<std::size_t>(h);
+  const auto index = [w](int x, int y) { return static_cast<std::size_t>(y) * static_cast<std::size_t>(w) + static_cast<std::size_t>(x); };
+  const std::vector<std::uint8_t> weak = weak_texture_mask(map, options.weak_texture);
   std::size_t removed = 0;
   if (options.reject_weak) {
     for (int y = 0; y < h; ++y) {
@@ -375,6 +388,12 @@ void check_consistency(DepthMap& m, std::span<const DepthMap* const> neighbours,
   const double reproj_tol2 = options.max_reprojection_px * options.max_reprojection_px;
   const Eigen::Matrix3d k_inv = m.camera.intrinsics.K().inverse();
   const Eigen::Matrix3d rt = m.camera.pose.rotation.transpose();
+  // Depths that need independent support: all, or the weak ones.
+  std::vector<std::uint8_t> needs_independent;
+  if (!options.independent_support && options.independent_texture > 0.0 && !m.color.empty()) {
+    needs_independent = weak_texture_mask(m, options.independent_texture);
+  }
+  const auto w = static_cast<std::size_t>(m.width());
   parallel_for(0, static_cast<std::size_t>(m.height()), 8, [&](std::size_t begin, std::size_t end) {
     for (auto y = static_cast<int>(begin); y < static_cast<int>(end); ++y) {
       for (int x = 0; x < m.width(); ++x) {
@@ -386,6 +405,10 @@ void check_consistency(DepthMap& m, std::span<const DepthMap* const> neighbours,
         int agree = 0;
         double depth_sum = z;
         const std::uint16_t mask = m.pair_mask(x, y);
+        const bool independent =
+            options.independent_support ||
+            (!needs_independent.empty() &&
+             needs_independent[static_cast<std::size_t>(y) * w + static_cast<std::size_t>(x)] != 0);
         for (const DepthMap* np : neighbours) {
           const DepthMap& n = *np;
           if (n.width() == 0) {
@@ -415,7 +438,7 @@ void check_consistency(DepthMap& m, std::span<const DepthMap* const> neighbours,
           if ((p - Eigen::Vector2d(x, y)).squaredNorm() > reproj_tol2) {
             continue;
           }
-          if (options.independent_support && bit_m != 0 && mask == bit_m) {
+          if (independent && bit_m != 0 && mask == bit_m) {
             const std::uint16_t bit_n = n.pair_bit(m.view);
             if (bit_n != 0 && n.pair_mask(qx, qy) == bit_n) {
               continue;  // only the same image pair, matched in both directions

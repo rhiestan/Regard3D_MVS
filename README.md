@@ -61,6 +61,10 @@ r3dmvs dense path/to/project --preset normal --work-dir work -o dense.ply
 r3dmvs dense path/to/project --weak-segment 0.001 -o dense.ply
 r3dmvs dense path/to/project --weak-segment 0.001 --min-sources 2 -o dense.ply
 
+# Small, noisy captures (few views, dim or low-resolution images): weak-texture depths need
+# confirmation beyond their own image pair. Removes floating noise, costs completeness on plain surfaces:
+r3dmvs dense path/to/project --independent-texture 8 -o dense.ply
+
 # Point attributes for a mesher (--for poisson / fssr, also on 'dense'), and the scene for texrecon:
 r3dmvs export --cloud dense.ply --for poisson -o poisson_in.ply
 r3dmvs export path/to/project --texrecon-dir texrecon

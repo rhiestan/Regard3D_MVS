@@ -25,7 +25,11 @@ namespace r3d {
 // The two depth maps of an image pair (matched as (v, n) and as (n, v)) tend
 // to repeat each other's errors. With `independent_support`, a neighbour n
 // does not count when the depth of v comes only from the pair with n and
-// the depth of n only from the pair with v.
+// the depth of n only from the pair with v. With `independent_texture` > 0,
+// this applies only to depths whose image window (7 x 7 pixels of
+// DepthMap::color) has a grey-level standard deviation below it: on weak
+// texture, both directions of a pair tend to make the same mistake, while
+// textured depths seen by a single pair stay.
 //
 // With `average_depths`, every kept depth is replaced by the mean of its own
 // depth and the depths of the agreeing neighbours along the same ray.
@@ -67,6 +71,7 @@ struct ConsistencyOptions {
   bool erode_holes = false;       // erode at the border of invalid regions as well
   int max_neighbours = 8;
   bool independent_support = false;
+  double independent_texture = 0.0;  // grey-level deviation below which a depth needs independent support; 0: off
   bool average_depths = true;
   double weak_texture = 2.0;      // grey-level deviation (0..255) below which a depth is weak; 0: none
   double weak_segment = 0.0;      // mostly weak segments below this fraction of the pixels are removed; 0: off

@@ -119,6 +119,9 @@ void add_dense_options(CLI::App& command, DenseArgs& args) {
       ->capture_default_str();
   command.add_flag("--independent-support,!--any-support", args.options.consistency.independent_support,
                    "Ignore agreement that rests only on the same image pair matched in both directions (default: any agreement counts)");
+  command.add_option("--independent-texture", args.options.consistency.independent_texture,
+                     "Depths whose grey-level deviation (7x7 pixels) is below this need agreement beyond their own image pair, as with --independent-support (0: off)")
+      ->capture_default_str();
   command.add_flag("--average,!--no-average", args.options.consistency.average_depths,
                    "Average each depth with the agreeing neighbours' depths (default)");
   command.add_option("--neighbours", args.options.consistency.max_neighbours, "Views checked per view")->capture_default_str();

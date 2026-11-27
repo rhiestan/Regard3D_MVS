@@ -270,6 +270,28 @@ TEST_CASE("Geometric consistency keeps agreeing depths and removes the rest") {
     CHECK(maps[0].num_valid() == 0);
     CHECK(maps[1].num_valid() == 0);
   }
+  SUBCASE("independent support for weak texture only") {
+    // Map 0 is textured left of x = 100 (checkerboard) and plain elsewhere:
+    // only its plain depths need more than the mirrored pair.
+    for (int y = 0; y < maps[0].height(); ++y) {
+      for (int x = 0; x < 100; ++x) {
+        const std::uint8_t g = ((x / 2) + (y / 2)) % 2 == 0 ? 0 : 255;
+        for (int c = 0; c < 3; ++c) {
+          maps[0].color(x, y, c) = g;
+        }
+      }
+    }
+    r3d::ConsistencyOptions opt;
+    opt.edge_erosion = 0;
+    opt.min_views = 1;
+    opt.independent_texture = 4.0;
+    std::vector<std::vector<std::size_t>> only_pair{{1}, {0}, {}};
+    r3d::filter_depth_maps(maps, only_pair, opt);
+    CHECK(maps[0].valid(60, 60));
+    CHECK(maps[0].support(60, 60) == 1);
+    CHECK_FALSE(maps[0].valid(maps[0].width() - 20, 60));
+    CHECK(maps[1].num_valid() == 0);  // plain everywhere
+  }
   SUBCASE("any support") {
     r3d::ConsistencyOptions opt;
     opt.edge_erosion = 0;
