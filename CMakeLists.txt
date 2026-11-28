@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 
 project(R3DMVS
-  VERSION 0.1.0
+  VERSION 0.1.1
   DESCRIPTION "Regard3D multi-view stereo densification"
   LANGUAGES CXX)
 
