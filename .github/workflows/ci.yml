@@ -37,6 +37,17 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y ninja-build
 
+      # Ubuntu 22.04's default GCC 11 has no <format>, and the Arm runner image
+      # does not ship GCC 13 despite its documentation.
+      - name: Install GCC 13 (Ubuntu 22.04)
+        if: runner.os == 'Linux' && contains(matrix.cmake_args, 'g++-13')
+        run: |
+          if ! command -v g++-13 > /dev/null; then
+            sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test
+            sudo apt-get install -y gcc-13 g++-13
+          fi
+          g++-13 --version
+
       - name: Install Ninja (macOS)
         if: runner.os == 'macOS'
         run: brew install ninja
