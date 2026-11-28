@@ -92,9 +92,9 @@ Prebuilt `r3dmvs` programs are attached to the
 
 | Platform | Requirement |
 |---|---|
-| Windows | x64 |
-| Linux | x64, glibc 2.35 or newer (e.g. Ubuntu 22.04) |
-| macOS | Apple Silicon, macOS 13.3 or newer |
+| Windows | x64 or Arm64 |
+| Linux | x64 or Arm64, glibc 2.35 or newer (e.g. Ubuntu 22.04) |
+| macOS | Apple Silicon or Intel, macOS 13.3 or newer |
 
 The macOS program is not notarized. After downloading it with a browser, remove the quarantine flag:
 `xattr -d com.apple.quarantine r3dmvs`.

@@ -21,6 +21,14 @@ jobs:
           - { os: ubuntu-24.04, preset: clang-release }
           - { os: ubuntu-24.04, preset: clang-asan }
           - { os: macos-15, preset: macos-release }
+          - { os: macos-15-intel, preset: macos-release }
+          - os: windows-11-arm
+            preset: clang-cl-release
+            msvc_arch: arm64
+            cmake_args: -DCMAKE_C_COMPILER_TARGET=arm64-pc-windows-msvc -DCMAKE_CXX_COMPILER_TARGET=arm64-pc-windows-msvc
+          - os: ubuntu-22.04-arm
+            preset: gcc-release
+            cmake_args: -DCMAKE_C_COMPILER=gcc-13 -DCMAKE_CXX_COMPILER=g++-13
 
     steps:
       - uses: actions/checkout@v4
@@ -35,11 +43,14 @@ jobs:
 
       - name: Install Ninja (Windows)
         if: runner.os == 'Windows'
-        run: choco install ninja -y --no-progress
+        shell: bash
+        run: command -v ninja || choco install ninja -y --no-progress
 
       - name: MSVC developer environment
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: ${{ matrix.msvc_arch || 'x64' }}
 
       - name: Tool versions
         run: |
@@ -47,7 +58,7 @@ jobs:
           ninja --version
 
       - name: Configure
-        run: cmake --preset ${{ matrix.preset }}
+        run: cmake --preset ${{ matrix.preset }} ${{ matrix.cmake_args }}
 
       - name: Build
         run: cmake --build --preset ${{ matrix.preset }}
@@ -57,7 +68,7 @@ jobs:
 
       - name: Smoke test CLI (Unix)
         if: runner.os != 'Windows'
-        run: ./build/${{ matrix.preset }}/apps/r3dmvs info
+        run: ./build/${{ matrix.preset }}/apps/r3dmvs info && file ./build/${{ matrix.preset }}/apps/r3dmvs
 
       - name: Smoke test CLI (Windows)
         if: runner.os == 'Windows'
